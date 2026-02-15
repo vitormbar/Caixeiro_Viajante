@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Otimizador de Rotas de Entrega</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #333;
+        }
+
+        .app-header {
+            background: linear-gradient(135deg, #1a73e8, #0d47a1);
+            color: white;
+            padding: 12px 20px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .app-header h1 {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+
+        .app-header p {
+            font-size: 0.8rem;
+            opacity: 0.85;
+            margin-top: 2px;
+        }
+
+        .app-container {
+            display: flex;
+            height: calc(100vh - 60px);
+        }
+
+        .sidebar {
+            width: 400px;
+            min-width: 350px;
+            background: white;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.08);
+        }
+
+        .section-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #1a73e8;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .section-title .icon {
+            font-size: 1rem;
+        }
+
+        .input-group {
+            margin-bottom: 16px;
+        }
+
+        .input-group label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 500;
+            color: #555;
+            margin-bottom: 4px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .input-row input {
+            flex: 1;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1.5px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            transition: border-color 0.2s;
+            outline: none;
+        }
+
+        input[type="text"]:focus {
+            border-color: #1a73e8;
+            box-shadow: 0 0 0 3px rgba(26, 115, 232, 0.1);
+        }
+
+        input[type="text"].error {
+            border-color: #d32f2f;
+            background: #fff5f5;
+        }
+
+        .btn {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .btn-remove {
+            background: #ffebee;
+            color: #d32f2f;
+            padding: 8px 10px;
+            flex-shrink: 0;
+            margin-top: 10px;
+            align-self: flex-start;
+        }
+
+        .btn-remove:hover {
+            background: #ffcdd2;
+        }
+
+        .btn-add {
+            background: #e8f0fe;
+            color: #1a73e8;
+            width: 100%;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .btn-add:hover {
+            background: #d2e3fc;
+        }
+
+        .btn-calculate {
+            background: linear-gradient(135deg, #1a73e8, #0d47a1);
+            color: white;
+            width: 100%;
+            justify-content: center;
+            padding: 12px;
+            font-size: 1rem;
+            margin-top: 10px;
+        }
+
+        .btn-calculate:hover {
+            box-shadow: 0 4px 12px rgba(26, 115, 232, 0.4);
+        }
+
+        .btn-calculate:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .checkbox-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-top: 6px;
+            font-size: 0.85rem;
+            color: #555;
+        }
+
+        .checkbox-row input[type="checkbox"] {
+            width: 16px;
+            height: 16px;
+            accent-color: #1a73e8;
+        }
+
+        #delivery-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .delivery-item {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .delivery-item .number {
+            background: #1a73e8;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            flex-shrink: 0;
+            margin-top: 10px;
+        }
+
+        .delivery-item .delivery-fields {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .delivery-item input {
+            width: 100%;
+        }
+
+        .tag-input {
+            font-size: 0.82rem !important;
+            padding: 7px 10px !important;
+            background: #f8f9fa !important;
+            border-color: #e0e0e0 !important;
+        }
+
+        .tag-input::placeholder {
+            font-style: italic;
+        }
+
+        .address-tag-row {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .tag-badge {
+            display: inline-block;
+            background: #e8f0fe;
+            color: #1a73e8;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-bottom: 2px;
+            max-width: fit-content;
+        }
+
+        .tag-badge.start-tag {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .tag-badge.end-tag {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .status-bar {
+            padding: 10px 14px;
+            border-radius: 8px;
+            margin-top: 12px;
+            font-size: 0.85rem;
+            display: none;
+        }
+
+        .status-bar.loading {
+            display: block;
+            background: #fff8e1;
+            color: #f57f17;
+            border: 1px solid #ffecb3;
+        }
+
+        .status-bar.error {
+            display: block;
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+
+        .status-bar.success {
+            display: block;
+            background: #e8f5e9;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+
+        #map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .results-panel {
+            display: none;
+            margin-top: 16px;
+            border-top: 1px solid #e0e0e0;
+            padding-top: 16px;
+        }
+
+        .results-panel.visible {
+            display: block;
+        }
+
+        .route-summary {
+            background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+
+        .route-summary .total {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: #2e7d32;
+        }
+
+        .route-summary .detail {
+            font-size: 0.85rem;
+            color: #555;
+            margin-top: 4px;
+        }
+
+        .stop-list {
+            list-style: none;
+        }
+
+        .stop-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .stop-item:last-child {
+            border-bottom: none;
+        }
+
+        .stop-marker {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            flex-shrink: 0;
+            color: white;
+        }
+
+        .stop-marker.start {
+            background: #2e7d32;
+        }
+
+        .stop-marker.end {
+            background: #c62828;
+        }
+
+        .stop-marker.delivery {
+            background: #1a73e8;
+        }
+
+        .stop-info {
+            flex: 1;
+        }
+
+        .stop-info .address {
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .stop-info .leg-info {
+            font-size: 0.8rem;
+            color: #777;
+            margin-top: 2px;
+        }
+
+        .nav-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-nav {
+            background: #f5f5f5;
+            color: #333;
+            padding: 10px 16px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border: 1px solid #ddd;
+            flex: 1;
+            text-align: center;
+            min-width: 140px;
+        }
+
+        .btn-nav:hover {
+            background: #e0e0e0;
+        }
+
+        .btn-nav.gmaps {
+            background: #e8f0fe;
+            color: #1a73e8;
+            border-color: #c2d7f5;
+        }
+
+        .btn-nav.waze {
+            background: #e8f5fd;
+            color: #00b0ff;
+            border-color: #b3e5fc;
+        }
+
+        .btn-nav.pdf {
+            background: #fff3e0;
+            color: #e65100;
+            border-color: #ffe0b2;
+            cursor: pointer;
+        }
+
+        .btn-nav.pdf:hover {
+            background: #ffe0b2;
+        }
+
+        /* Spinner */
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid rgba(0,0,0,0.1);
+            border-left-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            vertical-align: middle;
+            margin-right: 6px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Custom Leaflet markers */
+        .custom-marker {
+            background: none;
+            border: none;
+        }
+
+        .marker-icon {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: white;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            border: 2px solid white;
+        }
+
+        .marker-icon.start { background: #2e7d32; }
+        .marker-icon.end { background: #c62828; }
+        .marker-icon.delivery { background: #1a73e8; }
+
+        /* Mobile */
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+                height: auto;
+                min-height: calc(100vh - 60px);
+            }
+
+            .sidebar {
+                width: 100%;
+                min-width: unset;
+                max-height: none;
+                overflow-y: visible;
+                padding: 16px;
+            }
+
+            #map-container {
+                height: 50vh;
+                min-height: 300px;
+            }
+
+            .app-header h1 {
+                font-size: 1.1rem;
+            }
+        }
+
+        /* Tablet */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .sidebar {
+                width: 340px;
+                min-width: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="app-header">
+        <h1>Otimizador de Rotas de Entrega</h1>
+        <p>Aceita endereços, coordenadas e Plus Codes do Google</p>
+    </header>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="input-group">
+                <div class="section-title"><span class="icon">A</span> Partida</div>
+                <div class="address-tag-row">
+                    <input type="text" id="start-tag" class="tag-input" placeholder="Tag (ex: Casa, Escritório...)">
+                    <input type="text" id="start-address" placeholder="Endereço, Plus Code ou coordenadas...">
+                </div>
+            </div>
+
+            <div class="input-group">
+                <div class="section-title"><span class="icon">B</span> Entregas</div>
+                <div id="delivery-list">
+                    <div class="delivery-item">
+                        <span class="number">1</span>
+                        <div class="delivery-fields">
+                            <input type="text" class="delivery-tag tag-input" placeholder="Tag (ex: Cliente João, Loja X...)">
+                            <input type="text" class="delivery-input" placeholder="Endereço, Plus Code ou coordenadas...">
+                        </div>
+                        <button class="btn btn-remove" onclick="removeDelivery(this)" title="Remover">✕</button>
+                    </div>
+                </div>
+                <button class="btn btn-add" onclick="addDelivery()">+ Adicionar entrega</button>
+            </div>
+
+            <div class="input-group">
+                <div class="section-title"><span class="icon">C</span> Destino final</div>
+                <div class="address-tag-row">
+                    <input type="text" id="end-tag" class="tag-input" placeholder="Tag (ex: Depósito, Casa...)">
+                    <input type="text" id="end-address" placeholder="Endereço, Plus Code ou coordenadas...">
+                </div>
+                <div class="checkbox-row">
+                    <input type="checkbox" id="same-as-start" onchange="toggleSameAsStart()">
+                    <label for="same-as-start">Igual ao endereço de partida</label>
+                </div>
+            </div>
+
+            <button class="btn btn-calculate" id="btn-calc" onclick="calculateRoute()">
+                Calcular Melhor Rota
+            </button>
+
+            <div class="status-bar" id="status-bar"></div>
+
+            <div class="results-panel" id="results-panel">
+                <div class="section-title">Rota Otimizada</div>
+                <div class="route-summary" id="route-summary"></div>
+                <ul class="stop-list" id="stop-list"></ul>
+                <div class="nav-buttons" id="nav-buttons"></div>
+            </div>
+        </aside>
+
+        <div id="map-container">
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script>
+        // ===== MAP SETUP =====
+        const map = L.map('map').setView([-15.78, -47.93], 4);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        let routeLayer = null;
+        let markersLayer = L.layerGroup().addTo(map);
+        let lastRouteData = null;
+
+        // ===== UI FUNCTIONS =====
+        function addDelivery() {
+            const list = document.getElementById('delivery-list');
+            const count = list.children.length + 1;
+            const item = document.createElement('div');
+            item.className = 'delivery-item';
+            item.innerHTML = `
+                <span class="number">${count}</span>
+                <div class="delivery-fields">
+                    <input type="text" class="delivery-tag tag-input" placeholder="Tag (ex: Cliente João, Loja X...)">
+                    <input type="text" class="delivery-input" placeholder="Endereço, Plus Code ou coordenadas...">
+                </div>
+                <button class="btn btn-remove" onclick="removeDelivery(this)" title="Remover">✕</button>
+            `;
+            list.appendChild(item);
+            renumberDeliveries();
+        }
+
+        function removeDelivery(btn) {
+            const list = document.getElementById('delivery-list');
+            if (list.children.length <= 1) return;
+            btn.closest('.delivery-item').remove();
+            renumberDeliveries();
+        }
+
+        function renumberDeliveries() {
+            const items = document.querySelectorAll('.delivery-item');
+            items.forEach((item, i) => {
+                item.querySelector('.number').textContent = i + 1;
+            });
+        }
+
+        function toggleSameAsStart() {
+            const cb = document.getElementById('same-as-start');
+            const endInput = document.getElementById('end-address');
+            const endTag = document.getElementById('end-tag');
+            if (cb.checked) {
+                endInput.value = document.getElementById('start-address').value;
+                endTag.value = document.getElementById('start-tag').value;
+                endInput.disabled = true;
+                endTag.disabled = true;
+            } else {
+                endInput.disabled = false;
+                endTag.disabled = false;
+            }
+        }
+
+        function setStatus(type, message) {
+            const bar = document.getElementById('status-bar');
+            bar.className = 'status-bar ' + type;
+            bar.innerHTML = (type === 'loading' ? '<span class="spinner"></span>' : '') + message;
+        }
+
+        function clearStatus() {
+            const bar = document.getElementById('status-bar');
+            bar.className = 'status-bar';
+            bar.innerHTML = '';
+        }
+
+        // ===== PLUS CODE (Open Location Code) DECODER =====
+        const OLC = (function() {
+            const ALPHABET = '23456789CFGHJMPQRVWX';
+            const SEP = '+';
+            const SEP_POS = 8;
+            const PAD = '0';
+            const PAIR_LEN = 10;
+            const GRID_COLS = 4;
+            const GRID_ROWS = 5;
+            const LAT_MAX = 90;
+            const LNG_MAX = 180;
+
+            // Resolution per digit pair (lat, lng shrinks by factor 20 each pair)
+            const PAIR_RESOLUTIONS = [20.0, 1.0, 0.05, 0.0025, 0.000125];
+            const GRID_LAT_RES = 0.000125 / GRID_ROWS; // after 5 pairs
+            const GRID_LNG_RES = 0.000125 / GRID_COLS;
+
+            function isValid(code) {
+                if (!code || typeof code !== 'string') return false;
+                code = code.toUpperCase().trim();
+                if (code.indexOf(SEP) === -1) return false;
+                var sepIdx = code.indexOf(SEP);
+                if (sepIdx > SEP_POS || sepIdx % 2 === 1) return false;
+                // Check all chars are valid
+                for (var i = 0; i < code.length; i++) {
+                    var c = code.charAt(i);
+                    if (c === SEP || c === PAD) continue;
+                    if (ALPHABET.indexOf(c) === -1) return false;
+                }
+                return true;
+            }
+
+            function isFull(code) {
+                if (!isValid(code)) return false;
+                code = code.toUpperCase().trim();
+                // First char decoded value must be < 9 for lat (max 180/20=9)
+                var firstVal = ALPHABET.indexOf(code.charAt(0));
+                return firstVal < 9; // ensures lat < 180 (but effectively < 90)
+            }
+
+            function isShort(code) {
+                if (!isValid(code)) return false;
+                code = code.toUpperCase().trim();
+                var sepIdx = code.indexOf(SEP);
+                return sepIdx < SEP_POS;
+            }
+
+            function decode(code) {
+                if (!isValid(code)) return null;
+                code = code.toUpperCase().trim().replace(SEP, '').replace(/0+$/, '');
+                var lat = -LAT_MAX;
+                var lng = -LNG_MAX;
+                var latRes = 0;
+                var lngRes = 0;
+
+                // Decode pairs (up to 5 pairs = 10 digits)
+                for (var i = 0; i < Math.min(code.length, PAIR_LEN); i += 2) {
+                    var pairIdx = i / 2;
+                    latRes = PAIR_RESOLUTIONS[pairIdx];
+                    lngRes = PAIR_RESOLUTIONS[pairIdx];
+                    lat += ALPHABET.indexOf(code.charAt(i)) * latRes;
+                    if (i + 1 < code.length) {
+                        lng += ALPHABET.indexOf(code.charAt(i + 1)) * lngRes;
+                    }
+                }
+
+                // Decode grid refinement digits (after 10th)
+                if (code.length > PAIR_LEN) {
+                    latRes = GRID_LAT_RES;
+                    lngRes = GRID_LNG_RES;
+                    for (var j = PAIR_LEN; j < code.length; j++) {
+                        var dv = ALPHABET.indexOf(code.charAt(j));
+                        var row = Math.floor(dv / GRID_COLS);
+                        var col = dv % GRID_COLS;
+                        lat += row * latRes;
+                        lng += col * lngRes;
+                        latRes /= GRID_ROWS;
+                        lngRes /= GRID_COLS;
+                    }
+                }
+
+                return {
+                    lat: lat + (latRes / 2),
+                    lng: lng + (lngRes / 2)
+                };
+            }
+
+            function recoverNearest(shortCode, refLat, refLng) {
+                shortCode = shortCode.toUpperCase().trim();
+                var sepIdx = shortCode.indexOf(SEP);
+                var padLen = SEP_POS - sepIdx;
+                // Encode reference to full code and use its prefix
+                var refCode = encode(refLat, refLng);
+                var fullCode = refCode.substring(0, padLen) + shortCode;
+                var decoded = decode(fullCode);
+                if (!decoded) return fullCode;
+                // Adjust if too far from reference
+                var res = Math.pow(20, -(Math.floor(padLen / 2)));
+                var halfRes = res / 2;
+                if (decoded.lat - refLat > halfRes) {
+                    decoded.lat -= res;
+                    fullCode = encode(decoded.lat, decoded.lng);
+                } else if (refLat - decoded.lat > halfRes) {
+                    decoded.lat += res;
+                    fullCode = encode(decoded.lat, decoded.lng);
+                }
+                if (decoded.lng - refLng > halfRes) {
+                    decoded.lng -= res;
+                    fullCode = encode(decoded.lat, decoded.lng);
+                } else if (refLng - decoded.lng > halfRes) {
+                    decoded.lng += res;
+                    fullCode = encode(decoded.lat, decoded.lng);
+                }
+                return fullCode;
+            }
+
+            function encode(lat, lng, codeLen) {
+                codeLen = codeLen || 10;
+                lat = Math.min(Math.max(lat, -LAT_MAX), LAT_MAX);
+                lng = Math.min(Math.max(lng, -LNG_MAX), LNG_MAX);
+                if (lng === LNG_MAX) lng = -LNG_MAX;
+                lat += LAT_MAX;
+                lng += LNG_MAX;
+                var code = '';
+                var pairCount = Math.min(codeLen, PAIR_LEN);
+                for (var i = 0; i < pairCount; i += 2) {
+                    var pairIdx = i / 2;
+                    var res = PAIR_RESOLUTIONS[pairIdx];
+                    var latDigit = Math.min(Math.floor(lat / res), 19);
+                    lat -= latDigit * res;
+                    code += ALPHABET.charAt(latDigit);
+                    var lngDigit = Math.min(Math.floor(lng / res), 19);
+                    lng -= lngDigit * res;
+                    code += ALPHABET.charAt(lngDigit);
+                    if (code.length === SEP_POS) code += SEP;
+                }
+                // Grid refinement
+                for (var j = PAIR_LEN; j < codeLen; j++) {
+                    var latD = Math.min(Math.floor(lat / (GRID_LAT_RES * Math.pow(1/GRID_ROWS, j - PAIR_LEN))), GRID_ROWS - 1);
+                    var lngD = Math.min(Math.floor(lng / (GRID_LNG_RES * Math.pow(1/GRID_COLS, j - PAIR_LEN))), GRID_COLS - 1);
+                    code += ALPHABET.charAt(latD * GRID_COLS + lngD);
+                }
+                if (code.length <= SEP_POS) {
+                    while (code.length < SEP_POS) code += PAD;
+                    code += SEP;
+                }
+                return code;
+            }
+
+            return { isValid: isValid, isFull: isFull, isShort: isShort, decode: decode, recoverNearest: recoverNearest, encode: encode };
+        })();
+
+        // ===== INPUT TYPE DETECTION =====
+        // Detects: coordinates (-23.55,-46.63), full Plus Code (588MC9X8+RC),
+        // compound Plus Code (C9X8+RC São Paulo), or regular address
+        function detectInputType(input) {
+            input = input.trim();
+
+            // 1. Coordinates: -23.55, -46.63  or  -23.55 -46.63
+            var coordMatch = input.match(/^(-?\d+\.?\d*)\s*[,;\s]\s*(-?\d+\.?\d*)$/);
+            if (coordMatch) {
+                var lat = parseFloat(coordMatch[1]);
+                var lng = parseFloat(coordMatch[2]);
+                if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+                    return { type: 'coords', lat: lat, lng: lng };
+                }
+            }
+
+            // 2. Full Plus Code: e.g. 588MC9X8+RC
+            var plusMatch = input.match(/^([23456789CFGHJMPQRVWX]{8}\+[23456789CFGHJMPQRVWX]{2,})$/i);
+            if (plusMatch && OLC.isFull(plusMatch[1])) {
+                return { type: 'pluscode_full', code: plusMatch[1].toUpperCase() };
+            }
+
+            // 3. Compound Plus Code: e.g. C9X8+RC São Paulo  or  C9X8+RC, São Paulo
+            var compoundMatch = input.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,})\s*[,;]?\s+(.+)$/i);
+            if (compoundMatch) {
+                var shortCode = compoundMatch[1].toUpperCase();
+                var refCity = compoundMatch[2].trim();
+                if (OLC.isValid(shortCode) || shortCode.indexOf('+') > 0) {
+                    return { type: 'pluscode_compound', code: shortCode, reference: refCity };
+                }
+            }
+
+            // 4. Regular address
+            return { type: 'address', address: input };
+        }
+
+        // ===== GEOCODING (NOMINATIM) =====
+        // Rate limiter: ensures 1 req/sec to Nominatim
+        var lastNominatimCall = 0;
+        async function nominatimDelay() {
+            var now = Date.now();
+            var elapsed = now - lastNominatimCall;
+            if (elapsed < 1100) {
+                await new Promise(r => setTimeout(r, 1100 - elapsed));
+            }
+            lastNominatimCall = Date.now();
+        }
+
+        async function geocodeNominatim(address) {
+            await nominatimDelay();
+            const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1&countrycodes=br`;
+            const res = await fetch(url, {
+                headers: { 'Accept-Language': 'pt-BR' }
+            });
+            const data = await res.json();
+            if (!data || data.length === 0) return null;
+            return {
+                lat: parseFloat(data[0].lat),
+                lng: parseFloat(data[0].lon),
+                display: data[0].display_name
+            };
+        }
+
+        // Reverse geocode: coordinates -> display name
+        async function reverseGeocode(lat, lng) {
+            await nominatimDelay();
+            try {
+                const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18`;
+                const res = await fetch(url, {
+                    headers: { 'Accept-Language': 'pt-BR' }
+                });
+                const data = await res.json();
+                if (data && data.display_name) return data.display_name;
+            } catch (e) { /* ignore */ }
+            return lat.toFixed(6) + ', ' + lng.toFixed(6);
+        }
+
+        // Smart geocode: handles all input types
+        async function geocode(input) {
+            var detected = detectInputType(input);
+
+            if (detected.type === 'coords') {
+                var name = await reverseGeocode(detected.lat, detected.lng);
+                return { lat: detected.lat, lng: detected.lng, display: name };
+            }
+
+            if (detected.type === 'pluscode_full') {
+                var decoded = OLC.decode(detected.code);
+                if (!decoded) return null;
+                var name = await reverseGeocode(decoded.lat, decoded.lng);
+                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + detected.code + ']' };
+            }
+
+            if (detected.type === 'pluscode_compound') {
+                // First geocode the reference city to get approximate coords
+                var refResult = await geocodeNominatim(detected.reference);
+                if (!refResult) return null;
+                // Recover full code from short code + reference
+                var fullCode = OLC.recoverNearest(detected.code, refResult.lat, refResult.lng);
+                var decoded = OLC.decode(fullCode);
+                if (!decoded) return null;
+                var name = await reverseGeocode(decoded.lat, decoded.lng);
+                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + fullCode + ']' };
+            }
+
+            // Regular address
+            return await geocodeNominatim(detected.address);
+        }
+
+        // Sequential geocoding (rate limiting is handled internally)
+        async function geocodeAll(addresses) {
+            const results = [];
+            for (let i = 0; i < addresses.length; i++) {
+                const result = await geocode(addresses[i]);
+                results.push(result);
+            }
+            return results;
+        }
+
+        // ===== DISTANCE MATRIX (OSRM) =====
+        async function getDistanceMatrix(coords) {
+            const coordStr = coords.map(c => `${c.lng},${c.lat}`).join(';');
+            const url = `https://router.project-osrm.org/table/v1/driving/${coordStr}?annotations=duration,distance`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.code !== 'Ok') throw new Error('Erro ao calcular distâncias: ' + data.message);
+            return {
+                durations: data.durations,
+                distances: data.distances
+            };
+        }
+
+        // ===== ROUTE OPTIMIZATION =====
+        // Brute force for <= 8 delivery points
+        function permutations(arr) {
+            if (arr.length <= 1) return [arr];
+            const result = [];
+            for (let i = 0; i < arr.length; i++) {
+                const rest = arr.slice(0, i).concat(arr.slice(i + 1));
+                for (const perm of permutations(rest)) {
+                    result.push([arr[i], ...perm]);
+                }
+            }
+            return result;
+        }
+
+        function findBestOrderBruteForce(durations, startIdx, endIdx, deliveryIndices) {
+            const perms = permutations(deliveryIndices);
+            let bestTime = Infinity;
+            let bestOrder = null;
+
+            for (const perm of perms) {
+                const fullRoute = [startIdx, ...perm, endIdx];
+                let totalTime = 0;
+                for (let i = 0; i < fullRoute.length - 1; i++) {
+                    totalTime += durations[fullRoute[i]][fullRoute[i + 1]];
+                }
+                if (totalTime < bestTime) {
+                    bestTime = totalTime;
+                    bestOrder = perm;
+                }
+            }
+            return { order: bestOrder, time: bestTime };
+        }
+
+        // Nearest neighbor heuristic for > 8 delivery points
+        function findBestOrderNearestNeighbor(durations, startIdx, endIdx, deliveryIndices) {
+            const remaining = new Set(deliveryIndices);
+            const order = [];
+            let current = startIdx;
+
+            while (remaining.size > 0) {
+                let nearest = null;
+                let nearestTime = Infinity;
+                for (const idx of remaining) {
+                    if (durations[current][idx] < nearestTime) {
+                        nearestTime = durations[current][idx];
+                        nearest = idx;
+                    }
+                }
+                order.push(nearest);
+                remaining.delete(nearest);
+                current = nearest;
+            }
+
+            const fullRoute = [startIdx, ...order, endIdx];
+            let totalTime = 0;
+            for (let i = 0; i < fullRoute.length - 1; i++) {
+                totalTime += durations[fullRoute[i]][fullRoute[i + 1]];
+            }
+            return { order, time: totalTime };
+        }
+
+        function optimizeRoute(durations, startIdx, endIdx, deliveryIndices) {
+            if (deliveryIndices.length <= 8) {
+                return findBestOrderBruteForce(durations, startIdx, endIdx, deliveryIndices);
+            }
+            return findBestOrderNearestNeighbor(durations, startIdx, endIdx, deliveryIndices);
+        }
+
+        // ===== GET ROUTE GEOMETRY (OSRM) =====
+        async function getRouteGeometry(orderedCoords) {
+            const coordStr = orderedCoords.map(c => `${c.lng},${c.lat}`).join(';');
+            const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson&steps=false`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (data.code !== 'Ok') throw new Error('Erro ao traçar rota: ' + data.message);
+            return {
+                geometry: data.routes[0].geometry,
+                distance: data.routes[0].distance,
+                duration: data.routes[0].duration,
+                legs: data.routes[0].legs
+            };
+        }
+
+        // ===== DISPLAY FUNCTIONS =====
+        function formatDistance(meters) {
+            if (meters >= 1000) return (meters / 1000).toFixed(1) + ' km';
+            return Math.round(meters) + ' m';
+        }
+
+        function formatDuration(seconds) {
+            const h = Math.floor(seconds / 3600);
+            const m = Math.round((seconds % 3600) / 60);
+            if (h > 0) return `${h}h ${m}min`;
+            return `${m} min`;
+        }
+
+        function createMarkerIcon(type, label) {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div class="marker-icon ${type}">${label}</div>`,
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+                popupAnchor: [0, -18]
+            });
+        }
+
+        function displayRoute(routeData, orderedPoints, legs) {
+            // Save for PDF
+            lastRouteData = { orderedPoints, legs };
+
+            // Clear previous
+            if (routeLayer) map.removeLayer(routeLayer);
+            markersLayer.clearLayers();
+
+            // Draw route line
+            routeLayer = L.geoJSON(routeData, {
+                style: { color: '#1a73e8', weight: 5, opacity: 0.7 }
+            }).addTo(map);
+
+            // Add markers
+            orderedPoints.forEach((pt, i) => {
+                let type, label, popupTitle;
+                if (i === 0) {
+                    type = 'start'; label = 'A';
+                    popupTitle = pt.tag ? `Partida — ${pt.tag}` : 'Partida';
+                } else if (i === orderedPoints.length - 1) {
+                    type = 'end'; label = 'F';
+                    popupTitle = pt.tag ? `Destino Final — ${pt.tag}` : 'Destino Final';
+                } else {
+                    type = 'delivery'; label = i.toString();
+                    popupTitle = pt.tag ? `Entrega ${i} — ${pt.tag}` : `Entrega ${i}`;
+                }
+
+                const marker = L.marker([pt.lat, pt.lng], {
+                    icon: createMarkerIcon(type, label)
+                });
+                marker.bindPopup(`<b>${popupTitle}</b><br>${pt.address}`);
+                markersLayer.addLayer(marker);
+            });
+
+            // Fit bounds
+            const bounds = routeLayer.getBounds().pad(0.1);
+            map.fitBounds(bounds);
+
+            // Show results panel
+            const panel = document.getElementById('results-panel');
+            panel.classList.add('visible');
+
+            // Summary
+            const totalDist = legs.reduce((s, l) => s + l.distance, 0);
+            const totalTime = legs.reduce((s, l) => s + l.duration, 0);
+            document.getElementById('route-summary').innerHTML = `
+                <div class="total">${formatDistance(totalDist)} &middot; ${formatDuration(totalTime)}</div>
+                <div class="detail">${orderedPoints.length} paradas &middot; Rota otimizada</div>
+            `;
+
+            // Stop list
+            const stopList = document.getElementById('stop-list');
+            stopList.innerHTML = '';
+            orderedPoints.forEach((pt, i) => {
+                let typeClass, label, stopTitle;
+                if (i === 0) { typeClass = 'start'; label = 'A'; stopTitle = 'Partida'; }
+                else if (i === orderedPoints.length - 1) { typeClass = 'end'; label = 'F'; stopTitle = 'Destino Final'; }
+                else { typeClass = 'delivery'; label = i; stopTitle = `Entrega ${i}`; }
+
+                const tagBadge = pt.tag
+                    ? `<span class="tag-badge ${typeClass === 'start' ? 'start-tag' : typeClass === 'end' ? 'end-tag' : ''}">${pt.tag}</span>`
+                    : '';
+
+                const legInfo = i > 0
+                    ? `<div class="leg-info">${formatDistance(legs[i - 1].distance)} &middot; ${formatDuration(legs[i - 1].duration)}</div>`
+                    : '';
+
+                const li = document.createElement('li');
+                li.className = 'stop-item';
+                li.innerHTML = `
+                    <div class="stop-marker ${typeClass}">${label}</div>
+                    <div class="stop-info">
+                        <div class="address">${stopTitle}: ${tagBadge} ${pt.address}</div>
+                        ${legInfo}
+                    </div>
+                `;
+                stopList.appendChild(li);
+            });
+
+            // Navigation links
+            const navBtns = document.getElementById('nav-buttons');
+            const waypoints = orderedPoints.map(p => `${p.lat},${p.lng}`);
+            const gmapsUrl = `https://www.google.com/maps/dir/${waypoints.join('/')}`;
+            const wazeOrigin = orderedPoints[0];
+            const wazeDest = orderedPoints[orderedPoints.length - 1];
+            const wazeUrl = `https://waze.com/ul?ll=${wazeDest.lat},${wazeDest.lng}&navigate=yes&from=${wazeOrigin.lat},${wazeOrigin.lng}`;
+
+            navBtns.innerHTML = `
+                <a href="${gmapsUrl}" target="_blank" class="btn-nav gmaps">Abrir no Google Maps</a>
+                <a href="${wazeUrl}" target="_blank" class="btn-nav waze">Abrir no Waze</a>
+                <button class="btn-nav pdf" onclick="generatePDF()">Imprimir / Salvar PDF</button>
+            `;
+        }
+
+        // ===== MAIN CALCULATION =====
+        async function calculateRoute() {
+            const btn = document.getElementById('btn-calc');
+            btn.disabled = true;
+            document.getElementById('results-panel').classList.remove('visible');
+
+            try {
+                // Collect addresses and tags
+                const startAddr = document.getElementById('start-address').value.trim();
+                const startTag = document.getElementById('start-tag').value.trim();
+                const endAddr = document.getElementById('same-as-start').checked
+                    ? startAddr
+                    : document.getElementById('end-address').value.trim();
+                const endTag = document.getElementById('same-as-start').checked
+                    ? startTag
+                    : document.getElementById('end-tag').value.trim();
+
+                const deliveryInputs = document.querySelectorAll('.delivery-input');
+                const deliveryTagInputs = document.querySelectorAll('.delivery-tag');
+
+                // Collect deliveries (only those with address filled)
+                const deliveries = [];
+                deliveryInputs.forEach((input, i) => {
+                    const addr = input.value.trim();
+                    if (addr) {
+                        deliveries.push({
+                            address: addr,
+                            tag: deliveryTagInputs[i] ? deliveryTagInputs[i].value.trim() : ''
+                        });
+                    }
+                });
+                const deliveryAddrs = deliveries.map(d => d.address);
+                const deliveryTags = deliveries.map(d => d.tag);
+
+                // Validate
+                if (!startAddr) { setStatus('error', 'Informe o endereço de partida.'); btn.disabled = false; return; }
+                if (!endAddr) { setStatus('error', 'Informe o endereço de destino final.'); btn.disabled = false; return; }
+                if (deliveryAddrs.length === 0) { setStatus('error', 'Adicione pelo menos um endereço de entrega.'); btn.disabled = false; return; }
+
+                // Clear errors
+                document.querySelectorAll('input.error').forEach(i => i.classList.remove('error'));
+
+                // Geocode all addresses
+                const allAddresses = [startAddr, ...deliveryAddrs, endAddr];
+                setStatus('loading', `Buscando coordenadas dos ${allAddresses.length} endereços...`);
+
+                const geocoded = await geocodeAll(allAddresses);
+
+                // Check for failures
+                const failed = [];
+                geocoded.forEach((g, i) => {
+                    if (!g) failed.push(allAddresses[i]);
+                });
+
+                if (failed.length > 0) {
+                    setStatus('error', `Endereços não encontrados: ${failed.join(', ')}`);
+                    btn.disabled = false;
+                    return;
+                }
+
+                const coords = geocoded.map(g => ({ lat: g.lat, lng: g.lng }));
+                const displayNames = geocoded.map(g => g.display);
+                const allTags = [startTag, ...deliveryTags, endTag];
+
+                // Get distance matrix
+                setStatus('loading', 'Calculando distâncias entre os pontos...');
+                const matrix = await getDistanceMatrix(coords);
+
+                // Optimize order
+                setStatus('loading', 'Otimizando ordem das entregas...');
+                const startIdx = 0;
+                const endIdx = coords.length - 1;
+                const deliveryIndices = Array.from({ length: deliveryAddrs.length }, (_, i) => i + 1);
+
+                const result = optimizeRoute(matrix.durations, startIdx, endIdx, deliveryIndices);
+
+                // Build ordered route
+                const orderedIndices = [startIdx, ...result.order, endIdx];
+                const orderedCoords = orderedIndices.map(i => coords[i]);
+                const orderedPoints = orderedIndices.map(i => ({
+                    lat: coords[i].lat,
+                    lng: coords[i].lng,
+                    address: displayNames[i],
+                    tag: allTags[i]
+                }));
+
+                // Get route geometry
+                setStatus('loading', 'Traçando rota no mapa...');
+                const route = await getRouteGeometry(orderedCoords);
+
+                // Display
+                displayRoute(route.geometry, orderedPoints, route.legs);
+                setStatus('success', 'Rota otimizada calculada com sucesso!');
+                setTimeout(clearStatus, 4000);
+
+            } catch (err) {
+                setStatus('error', 'Erro: ' + err.message);
+                console.error(err);
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        // ===== PDF GENERATION =====
+        function generatePDF() {
+            if (!lastRouteData) {
+                alert('Calcule uma rota primeiro.');
+                return;
+            }
+
+            const { orderedPoints, legs } = lastRouteData;
+            const totalDist = legs.reduce(function(s, l) { return s + l.distance; }, 0);
+            const totalTime = legs.reduce(function(s, l) { return s + l.duration; }, 0);
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('pt-BR') + ' ' + now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+            // Build stops HTML
+            var stopsHtml = '';
+            orderedPoints.forEach(function(pt, i) {
+                var stopLabel, markerColor, markerLabel, tagClass;
+                if (i === 0) {
+                    stopLabel = 'Partida';
+                    markerColor = '#2e7d32';
+                    markerLabel = 'A';
+                    tagClass = 'tag-start';
+                } else if (i === orderedPoints.length - 1) {
+                    stopLabel = 'Destino Final';
+                    markerColor = '#c62828';
+                    markerLabel = 'F';
+                    tagClass = 'tag-end';
+                } else {
+                    stopLabel = 'Entrega ' + i;
+                    markerColor = '#1a73e8';
+                    markerLabel = i.toString();
+                    tagClass = 'tag-delivery';
+                }
+
+                // Leg info
+                var legHtml = '';
+                if (i > 0) {
+                    legHtml = '<div class="leg-connector">' +
+                        '<div class="leg-line"></div>' +
+                        '<div class="leg-text">' + formatDistance(legs[i - 1].distance) + ' &middot; ' + formatDuration(legs[i - 1].duration) + '</div>' +
+                    '</div>';
+                }
+
+                // Tag badge
+                var tagHtml = '';
+                if (pt.tag) {
+                    tagHtml = '<span class="tag-badge ' + tagClass + '">' + pt.tag + '</span>';
+                }
+
+                stopsHtml += legHtml +
+                    '<div class="stop-row">' +
+                        '<div class="stop-marker" style="background:' + markerColor + ';">' + markerLabel + '</div>' +
+                        '<div class="stop-content">' +
+                            '<div class="stop-label" style="color:' + markerColor + ';">' + stopLabel + '</div>' +
+                            (tagHtml ? '<div class="stop-tag">' + tagHtml + '</div>' : '') +
+                            '<div class="stop-address">' + pt.address + '</div>' +
+                        '</div>' +
+                    '</div>';
+            });
+
+            // Full HTML for print window
+            var html = '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
+                '<title>Roteiro de Entregas</title>' +
+                '<style>' +
+                    '@page { size: A4; margin: 12mm 15mm; }' +
+                    '* { margin: 0; padding: 0; box-sizing: border-box; }' +
+                    'body { font-family: Arial, Helvetica, sans-serif; color: #333; padding: 0; }' +
+
+                    '.header { background: #1a73e8; color: white; padding: 16px 20px; text-align: center; border-radius: 6px; margin-bottom: 16px; }' +
+                    '.header h1 { font-size: 20px; margin-bottom: 4px; }' +
+                    '.header p { font-size: 11px; opacity: 0.85; }' +
+
+                    '.summary { background: #e8f5e9; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; text-align: center; }' +
+                    '.summary .total { font-size: 16px; font-weight: 700; color: #2e7d32; }' +
+                    '.summary .detail { font-size: 11px; color: #555; margin-top: 3px; }' +
+
+                    '.stop-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }' +
+                    '.stop-marker { width: 28px; height: 28px; border-radius: 50%; color: white; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }' +
+                    '.stop-content { flex: 1; }' +
+                    '.stop-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }' +
+                    '.stop-tag { margin-top: 3px; }' +
+                    '.stop-address { font-size: 11px; color: #555; margin-top: 3px; line-height: 1.4; word-break: break-word; }' +
+
+                    '.tag-badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 600; }' +
+                    '.tag-delivery { background: #e8f0fe; color: #1a73e8; }' +
+                    '.tag-start { background: #e8f5e9; color: #2e7d32; }' +
+                    '.tag-end { background: #ffebee; color: #c62828; }' +
+
+                    '.leg-connector { display: flex; align-items: center; gap: 12px; padding: 2px 0 2px 13px; }' +
+                    '.leg-line { width: 2px; height: 16px; background: #ddd; flex-shrink: 0; }' +
+                    '.leg-text { font-size: 10px; color: #999; }' +
+
+                    '.footer { margin-top: 20px; padding-top: 10px; border-top: 1px solid #ddd; text-align: center; font-size: 9px; color: #aaa; }' +
+
+                    '@media print { body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }' +
+                '</style>' +
+            '</head><body>' +
+                '<div class="header">' +
+                    '<h1>Roteiro de Entregas</h1>' +
+                    '<p>Gerado em ' + dateStr + '</p>' +
+                '</div>' +
+                '<div class="summary">' +
+                    '<div class="total">' + formatDistance(totalDist) + ' &middot; ' + formatDuration(totalTime) + '</div>' +
+                    '<div class="detail">' + orderedPoints.length + ' paradas &middot; Rota otimizada</div>' +
+                '</div>' +
+                stopsHtml +
+                '<div class="footer">Gerado pelo Otimizador de Rotas de Entrega</div>' +
+            '</body></html>';
+
+            // Open print window
+            var printWin = window.open('', '_blank', 'width=800,height=900');
+            if (!printWin) {
+                alert('Permita pop-ups para gerar o PDF.');
+                return;
+            }
+            printWin.document.write(html);
+            printWin.document.close();
+            printWin.onload = function() {
+                printWin.focus();
+                printWin.print();
+            };
+            // Fallback if onload doesn't fire (some browsers with file://)
+            setTimeout(function() {
+                if (!printWin.closed) {
+                    printWin.focus();
+                    printWin.print();
+                }
+            }, 500);
+        }
+
+        // Enter key support
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target.matches('input[type="text"]')) {
+                calculateRoute();
+            }
+        });
+    </script>
+</body>
+</html>
