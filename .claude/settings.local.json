@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(start \"\" \"C:\\\\Users\\\\vitor\\\\Documents\\\\Code\\\\Caixeiro_viajante\\\\index.html\")",
-      "WebFetch(domain:github.com)"
+      "WebFetch(domain:github.com)",
+      "Bash(dir \"C:\\\\Users\\\\vitor\\\\Documents\\\\Code\\\\Caixeiro_viajante\" /s /b)"
     ]
   }
 }

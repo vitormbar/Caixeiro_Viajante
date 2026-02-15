@@ -880,14 +880,14 @@
 
             if (detected.type === 'coords') {
                 var name = await reverseGeocode(detected.lat, detected.lng);
-                return { lat: detected.lat, lng: detected.lng, display: name };
+                return { lat: detected.lat, lng: detected.lng, display: name, originalInput: input, inputType: 'coords' };
             }
 
             if (detected.type === 'pluscode_full') {
                 var decoded = OLC.decode(detected.code);
                 if (!decoded) return null;
                 var name = await reverseGeocode(decoded.lat, decoded.lng);
-                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + detected.code + ']' };
+                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + detected.code + ']', originalInput: input, inputType: 'pluscode' };
             }
 
             if (detected.type === 'pluscode_compound') {
@@ -899,11 +899,16 @@
                 var decoded = OLC.decode(fullCode);
                 if (!decoded) return null;
                 var name = await reverseGeocode(decoded.lat, decoded.lng);
-                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + fullCode + ']' };
+                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + fullCode + ']', originalInput: input, inputType: 'pluscode' };
             }
 
             // Regular address
-            return await geocodeNominatim(detected.address);
+            var result = await geocodeNominatim(detected.address);
+            if (result) {
+                result.originalInput = input;
+                result.inputType = 'address';
+            }
+            return result;
         }
 
         // Sequential geocoding (rate limiting is handled internally)
@@ -1116,7 +1121,12 @@
 
             // Navigation links
             const navBtns = document.getElementById('nav-buttons');
-            const waypoints = orderedPoints.map(p => `${p.lat},${p.lng}`);
+            const waypoints = orderedPoints.map(p => {
+                if (p.inputType === 'coords') {
+                    return `${p.lat},${p.lng}`;
+                }
+                return encodeURIComponent(p.originalInput);
+            });
             const gmapsUrl = `https://www.google.com/maps/dir/${waypoints.join('/')}`;
             const wazeOrigin = orderedPoints[0];
             const wazeDest = orderedPoints[orderedPoints.length - 1];
@@ -1191,6 +1201,8 @@
 
                 const coords = geocoded.map(g => ({ lat: g.lat, lng: g.lng }));
                 const displayNames = geocoded.map(g => g.display);
+                const originalInputs = geocoded.map(g => g.originalInput);
+                const inputTypes = geocoded.map(g => g.inputType);
                 const allTags = [startTag, ...deliveryTags, endTag];
 
                 // Get distance matrix
@@ -1212,7 +1224,9 @@
                     lat: coords[i].lat,
                     lng: coords[i].lng,
                     address: displayNames[i],
-                    tag: allTags[i]
+                    tag: allTags[i],
+                    originalInput: originalInputs[i],
+                    inputType: inputTypes[i]
                 }));
 
                 // Get route geometry
