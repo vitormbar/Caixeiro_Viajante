@@ -3,7 +3,8 @@
     "allow": [
       "Bash(start \"\" \"C:\\\\Users\\\\vitor\\\\Documents\\\\Code\\\\Caixeiro_viajante\\\\index.html\")",
       "WebFetch(domain:github.com)",
-      "Bash(dir \"C:\\\\Users\\\\vitor\\\\Documents\\\\Code\\\\Caixeiro_viajante\" /s /b)"
+      "Bash(dir \"C:\\\\Users\\\\vitor\\\\Documents\\\\Code\\\\Caixeiro_viajante\" /s /b)",
+      "WebFetch(domain:plus.codes)"
     ]
   }
 }
