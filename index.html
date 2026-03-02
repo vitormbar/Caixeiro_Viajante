@@ -566,7 +566,7 @@
 <body>
     <header class="app-header">
         <h1>Otimizador de Rotas de Entrega</h1>
-        <p>Aceita endereços, coordenadas e Plus Codes do Google</p>
+        <p>Aceita endereços e coordenadas</p>
     </header>
 
     <div class="app-container">
@@ -575,7 +575,7 @@
                 <div class="section-title"><span class="icon">A</span> Partida</div>
                 <div class="address-tag-row">
                     <input type="text" id="start-tag" class="tag-input" placeholder="Tag (ex: Casa, Escritório...)">
-                    <input type="text" id="start-address" placeholder="Rua e número, Plus Code ou coordenadas...">
+                    <input type="text" id="start-address" placeholder="Rua e número ou coordenadas...">
                 </div>
             </div>
 
@@ -586,7 +586,7 @@
                         <span class="number">1</span>
                         <div class="delivery-fields">
                             <input type="text" class="delivery-tag tag-input" placeholder="Tag (ex: Cliente João, Loja X...)">
-                            <input type="text" class="delivery-input" placeholder="Rua e número, Plus Code ou coordenadas...">
+                            <input type="text" class="delivery-input" placeholder="Rua e número ou coordenadas...">
                         </div>
                         <button class="btn btn-remove" onclick="removeDelivery(this)" title="Remover">✕</button>
                     </div>
@@ -598,7 +598,7 @@
                 <div class="section-title"><span class="icon">C</span> Destino final</div>
                 <div class="address-tag-row">
                     <input type="text" id="end-tag" class="tag-input" placeholder="Tag (ex: Depósito, Casa...)">
-                    <input type="text" id="end-address" placeholder="Rua e número, Plus Code ou coordenadas...">
+                    <input type="text" id="end-address" placeholder="Rua e número ou coordenadas...">
                 </div>
                 <div class="checkbox-row">
                     <input type="checkbox" id="same-as-start" onchange="toggleSameAsStart()">
@@ -647,7 +647,7 @@
                 <span class="number">${count}</span>
                 <div class="delivery-fields">
                     <input type="text" class="delivery-tag tag-input" placeholder="Tag (ex: Cliente João, Loja X...)">
-                    <input type="text" class="delivery-input" placeholder="Rua e número, Plus Code ou coordenadas...">
+                    <input type="text" class="delivery-input" placeholder="Rua e número ou coordenadas...">
                 </div>
                 <button class="btn btn-remove" onclick="removeDelivery(this)" title="Remover">✕</button>
             `;
@@ -696,161 +696,8 @@
             bar.innerHTML = '';
         }
 
-        // ===== PLUS CODE (Open Location Code) DECODER =====
-        const OLC = (function() {
-            const ALPHABET = '23456789CFGHJMPQRVWX';
-            const SEP = '+';
-            const SEP_POS = 8;
-            const PAD = '0';
-            const PAIR_LEN = 10;
-            const GRID_COLS = 4;
-            const GRID_ROWS = 5;
-            const LAT_MAX = 90;
-            const LNG_MAX = 180;
-
-            // Resolution per digit pair (lat, lng shrinks by factor 20 each pair)
-            const PAIR_RESOLUTIONS = [20.0, 1.0, 0.05, 0.0025, 0.000125];
-            const GRID_LAT_RES = 0.000125 / GRID_ROWS; // after 5 pairs
-            const GRID_LNG_RES = 0.000125 / GRID_COLS;
-
-            function isValid(code) {
-                if (!code || typeof code !== 'string') return false;
-                code = code.toUpperCase().trim();
-                if (code.indexOf(SEP) === -1) return false;
-                var sepIdx = code.indexOf(SEP);
-                if (sepIdx > SEP_POS || sepIdx % 2 === 1) return false;
-                // Check all chars are valid
-                for (var i = 0; i < code.length; i++) {
-                    var c = code.charAt(i);
-                    if (c === SEP || c === PAD) continue;
-                    if (ALPHABET.indexOf(c) === -1) return false;
-                }
-                return true;
-            }
-
-            function isFull(code) {
-                if (!isValid(code)) return false;
-                code = code.toUpperCase().trim();
-                // First char decoded value must be < 9 for lat (max 180/20=9)
-                var firstVal = ALPHABET.indexOf(code.charAt(0));
-                return firstVal < 9; // ensures lat < 180 (but effectively < 90)
-            }
-
-            function isShort(code) {
-                if (!isValid(code)) return false;
-                code = code.toUpperCase().trim();
-                var sepIdx = code.indexOf(SEP);
-                return sepIdx < SEP_POS;
-            }
-
-            function decode(code) {
-                if (!isValid(code)) return null;
-                code = code.toUpperCase().trim().replace(SEP, '').replace(/0+$/, '');
-                var lat = -LAT_MAX;
-                var lng = -LNG_MAX;
-                var latRes = 0;
-                var lngRes = 0;
-
-                // Decode pairs (up to 5 pairs = 10 digits)
-                for (var i = 0; i < Math.min(code.length, PAIR_LEN); i += 2) {
-                    var pairIdx = i / 2;
-                    latRes = PAIR_RESOLUTIONS[pairIdx];
-                    lngRes = PAIR_RESOLUTIONS[pairIdx];
-                    lat += ALPHABET.indexOf(code.charAt(i)) * latRes;
-                    if (i + 1 < code.length) {
-                        lng += ALPHABET.indexOf(code.charAt(i + 1)) * lngRes;
-                    }
-                }
-
-                // Decode grid refinement digits (after 10th)
-                if (code.length > PAIR_LEN) {
-                    latRes = GRID_LAT_RES;
-                    lngRes = GRID_LNG_RES;
-                    for (var j = PAIR_LEN; j < code.length; j++) {
-                        var dv = ALPHABET.indexOf(code.charAt(j));
-                        var row = Math.floor(dv / GRID_COLS);
-                        var col = dv % GRID_COLS;
-                        lat += row * latRes;
-                        lng += col * lngRes;
-                        latRes /= GRID_ROWS;
-                        lngRes /= GRID_COLS;
-                    }
-                }
-
-                return {
-                    lat: lat + (latRes / 2),
-                    lng: lng + (lngRes / 2)
-                };
-            }
-
-            function recoverNearest(shortCode, refLat, refLng) {
-                shortCode = shortCode.toUpperCase().trim();
-                var sepIdx = shortCode.indexOf(SEP);
-                var padLen = SEP_POS - sepIdx;
-                // Encode reference to full code and use its prefix
-                var refCode = encode(refLat, refLng);
-                var fullCode = refCode.substring(0, padLen) + shortCode;
-                var decoded = decode(fullCode);
-                if (!decoded) return fullCode;
-                // Adjust if too far from reference
-                var res = Math.pow(20, -(Math.floor(padLen / 2)));
-                var halfRes = res / 2;
-                if (decoded.lat - refLat > halfRes) {
-                    decoded.lat -= res;
-                    fullCode = encode(decoded.lat, decoded.lng);
-                } else if (refLat - decoded.lat > halfRes) {
-                    decoded.lat += res;
-                    fullCode = encode(decoded.lat, decoded.lng);
-                }
-                if (decoded.lng - refLng > halfRes) {
-                    decoded.lng -= res;
-                    fullCode = encode(decoded.lat, decoded.lng);
-                } else if (refLng - decoded.lng > halfRes) {
-                    decoded.lng += res;
-                    fullCode = encode(decoded.lat, decoded.lng);
-                }
-                return fullCode;
-            }
-
-            function encode(lat, lng, codeLen) {
-                codeLen = codeLen || 10;
-                lat = Math.min(Math.max(lat, -LAT_MAX), LAT_MAX);
-                lng = Math.min(Math.max(lng, -LNG_MAX), LNG_MAX);
-                if (lng === LNG_MAX) lng = -LNG_MAX;
-                lat += LAT_MAX;
-                lng += LNG_MAX;
-                var code = '';
-                var pairCount = Math.min(codeLen, PAIR_LEN);
-                for (var i = 0; i < pairCount; i += 2) {
-                    var pairIdx = i / 2;
-                    var res = PAIR_RESOLUTIONS[pairIdx];
-                    var latDigit = Math.min(Math.floor(lat / res), 19);
-                    lat -= latDigit * res;
-                    code += ALPHABET.charAt(latDigit);
-                    var lngDigit = Math.min(Math.floor(lng / res), 19);
-                    lng -= lngDigit * res;
-                    code += ALPHABET.charAt(lngDigit);
-                    if (code.length === SEP_POS) code += SEP;
-                }
-                // Grid refinement
-                for (var j = PAIR_LEN; j < codeLen; j++) {
-                    var latD = Math.min(Math.floor(lat / (GRID_LAT_RES * Math.pow(1/GRID_ROWS, j - PAIR_LEN))), GRID_ROWS - 1);
-                    var lngD = Math.min(Math.floor(lng / (GRID_LNG_RES * Math.pow(1/GRID_COLS, j - PAIR_LEN))), GRID_COLS - 1);
-                    code += ALPHABET.charAt(latD * GRID_COLS + lngD);
-                }
-                if (code.length <= SEP_POS) {
-                    while (code.length < SEP_POS) code += PAD;
-                    code += SEP;
-                }
-                return code;
-            }
-
-            return { isValid: isValid, isFull: isFull, isShort: isShort, decode: decode, recoverNearest: recoverNearest, encode: encode };
-        })();
-
         // ===== INPUT TYPE DETECTION =====
-        // Detects: coordinates (-23.55,-46.63), full Plus Code (588MC9X8+RC),
-        // compound Plus Code (C9X8+RC São Paulo), or regular address
+        // Detects: coordinates (-23.55,-46.63) or regular address
         function detectInputType(input) {
             input = input.trim();
 
@@ -864,23 +711,7 @@
                 }
             }
 
-            // 2. Full Plus Code: e.g. 588MC9X8+RC
-            var plusMatch = input.match(/^([23456789CFGHJMPQRVWX]{8}\+[23456789CFGHJMPQRVWX]{2,})$/i);
-            if (plusMatch && OLC.isFull(plusMatch[1])) {
-                return { type: 'pluscode_full', code: plusMatch[1].toUpperCase() };
-            }
-
-            // 3. Compound Plus Code: e.g. C9X8+RC São Paulo  or  C9X8+RC, São Paulo
-            var compoundMatch = input.match(/^([23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{2,})\s*[,;]?\s+(.+)$/i);
-            if (compoundMatch) {
-                var shortCode = compoundMatch[1].toUpperCase();
-                var refCity = compoundMatch[2].trim();
-                if (OLC.isValid(shortCode) || shortCode.indexOf('+') > 0) {
-                    return { type: 'pluscode_compound', code: shortCode, reference: refCity };
-                }
-            }
-
-            // 4. Regular address
+            // 2. Regular address
             return { type: 'address', address: input };
         }
 
@@ -944,25 +775,6 @@
             return lat.toFixed(6) + ', ' + lng.toFixed(6);
         }
 
-        // ===== PLUS CODES API (plus.codes) =====
-        // Uses the free plus.codes API for full Plus Codes (no API key needed)
-        async function decodePlusCodeAPI(code) {
-            try {
-                const url = `https://plus.codes/api?address=${encodeURIComponent(code)}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data.status === 'OK' && data.plus_code && data.plus_code.geometry) {
-                    return {
-                        lat: data.plus_code.geometry.location.lat,
-                        lng: data.plus_code.geometry.location.lng
-                    };
-                }
-            } catch (e) {
-                console.warn('plus.codes API failed, using local decoder:', e);
-            }
-            return null;
-        }
-
         // Smart geocode: handles all input types
         // inputEl is optional DOM element that may have cached coords from autocomplete
         async function geocode(input, inputEl) {
@@ -979,33 +791,6 @@
             if (detected.type === 'coords') {
                 var name = await reverseGeocode(detected.lat, detected.lng);
                 return { lat: detected.lat, lng: detected.lng, display: name, originalInput: input, inputType: 'coords' };
-            }
-
-            if (detected.type === 'pluscode_full') {
-                // Try plus.codes API first, fallback to local decoder
-                var decoded = await decodePlusCodeAPI(detected.code);
-                if (!decoded) {
-                    decoded = OLC.decode(detected.code);
-                }
-                if (!decoded) return null;
-                var name = await reverseGeocode(decoded.lat, decoded.lng);
-                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + detected.code + ']', originalInput: input, inputType: 'pluscode' };
-            }
-
-            if (detected.type === 'pluscode_compound') {
-                // First geocode the reference city to get approximate coords
-                var refResult = await geocodeNominatim(detected.reference);
-                if (!refResult) return null;
-                // Recover full code from short code + reference using local OLC
-                var fullCode = OLC.recoverNearest(detected.code, refResult.lat, refResult.lng);
-                // Try decoding the recovered full code via API first
-                var decoded = await decodePlusCodeAPI(fullCode);
-                if (!decoded) {
-                    decoded = OLC.decode(fullCode);
-                }
-                if (!decoded) return null;
-                var name = await reverseGeocode(decoded.lat, decoded.lng);
-                return { lat: decoded.lat, lng: decoded.lng, display: name + ' [' + fullCode + ']', originalInput: input, inputType: 'pluscode' };
             }
 
             // Regular address
@@ -1536,7 +1321,7 @@
                 delete input.dataset.cachedLng;
                 delete input.dataset.cachedDisplay;
 
-                // Don't autocomplete coordinates or Plus Codes
+                // Don't autocomplete coordinates
                 const detected = detectInputType(query);
                 if (detected.type !== 'address' || query.length < 3) {
                     hideAutocomplete(list, state);
